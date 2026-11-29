@@ -1,0 +1,29 @@
+[
+  {
+    "id": "book",
+    "title": "Book",
+    "file": "/models/book.onnx",
+    "size": 320,
+    "labels": [
+      "book"
+    ]
+  },
+  {
+    "id": "calculator",
+    "title": "Calculator",
+    "file": "/models/calculator.onnx",
+    "size": 320,
+    "labels": [
+      "calculator"
+    ]
+  },
+  {
+    "id": "perfume",
+    "title": "Perfume",
+    "file": "/models/perfume.onnx",
+    "size": 320,
+    "labels": [
+      "perfume"
+    ]
+  }
+]
