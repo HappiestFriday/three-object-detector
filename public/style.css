@@ -88,3 +88,12 @@ footer a:hover{text-decoration:underline}
   main{padding:28px 16px 48px}
   .preview{min-height:260px;padding:12px}
 }
+
+/* mode tabs */
+.tabs{display:flex;gap:6px;width:fit-content;max-width:100%;margin:0 0 22px;padding:5px;border-radius:14px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.tab{padding:9px 18px;border:0;border-radius:10px;background:transparent;color:var(--muted);
+  font:inherit;font-weight:600;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab.active{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.tab:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
