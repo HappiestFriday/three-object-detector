@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10392f"><link rel="icon" href="data:,">
+  <title>Detection history</title><link rel="stylesheet" href="/style.css">
+  <script src="/login.js"></script>
+  <script src="/config.js"></script><script src="/vendor/supabase.js"></script><script src="/db.js"></script>
+  <script defer src="/history.js"></script>
+</head>
+<body>
+  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Object Detection Lab</span><a class="navlink" href="/">Detector</a></div></header>
+  <main>
+    <h1>Detection history</h1>
+    <p class="intro">Every detection you save is stored in the database. Search, filter or delete records here.</p>
+    <div class="histbar">
+      <input id="q" type="search" placeholder="Search model or object name">
+      <select id="src"><option value="">All sources</option><option value="image">Image</option><option value="live">Live camera</option></select>
+      <select id="mod"><option value="">All detectors</option></select>
+    </div>
+    <p class="status" id="hist-msg" role="status">Loading…</p>
+    <p class="small" id="sum"></p>
+    <div class="tablewrap"><table id="hist"><thead><tr><th>Date</th><th>User</th><th>Source</th><th>Detector</th><th>Objects</th><th>Found</th><th>Threshold</th><th>Time</th><th></th></tr></thead><tbody></tbody></table></div>
+  </main>
+</body>
+</html>
