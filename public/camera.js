@@ -11,6 +11,7 @@
     '.camera-controls .secondary{flex:1;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);' +
     'background:rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:600;cursor:pointer}' +
     '.camera-controls .secondary:hover{background:rgba(124,92,255,.3)}' +
+    '.camera-controls .secondary:disabled{opacity:.6;cursor:wait}' +
     '.camera-controls [hidden]{display:none!important}';
   document.head.appendChild(style);
 
@@ -37,13 +38,8 @@
   const grab = document.createElement('canvas');
 
   let stream = null, running = false, facing = 'environment';
+  let starting = false, cancelStart = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  async function waitFor(test, timeout) {
-    const t0 = Date.now();
-    while (Date.now() - t0 < timeout) { if (test()) return true; await sleep(60); }
-    return false;
-  }
 
   async function openCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -100,22 +96,44 @@
     }
   }
 
+  // Loads the selected model(s) one at a time (so each gets the full bandwidth),
+  // shows progress, and only then turns the camera on. The button is locked while
+  // loading so a second click cannot open a second camera stream.
   async function start() {
-    note.textContent = 'Starting camera…';
-    if (!(await openCamera())) return;
-    note.textContent = 'Loading the model (first time only)…';
-    try { await Promise.all(Lab.selection().map((m) => Detector.warm(m))); }
-    catch (e) { note.textContent = 'Could not load the model: ' + e.message; closeCamera(); return; }
-    Lab.startLive();
-    running = true;
-    toggle.textContent = 'Stop live camera';
-    flip.hidden = false;
-    save.hidden = false;
-    note.textContent = 'Live detection is running. Change the detector or threshold at any time.';
-    loop();
+    if (starting || running) return;
+    starting = true;
+    cancelStart = false;
+    toggle.disabled = true;
+    try {
+      const sel = Lab.selection();
+      for (let i = 0; i < sel.length; i++) {
+        note.textContent = 'Loading model ' + (i + 1) + ' of ' + sel.length +
+          ' (' + (sel[i].title || sel[i].id) + '). First time only, this can take a while on slow internet.';
+        await Detector.warm(sel[i]);
+        if (cancelStart) { note.textContent = 'Start cancelled.'; return; }
+      }
+      note.textContent = 'Starting camera…';
+      if (!(await openCamera())) return;
+      if (cancelStart) { closeCamera(); note.textContent = 'Start cancelled.'; return; }
+      Lab.startLive();
+      running = true;
+      toggle.textContent = 'Stop live camera';
+      flip.hidden = false;
+      save.hidden = false;
+      note.textContent = 'Live detection is running. Change the detector or threshold at any time.';
+      loop();
+    } catch (e) {
+      console.error(e);
+      note.textContent = 'Could not load the model: ' + e.message;
+      closeCamera();
+    } finally {
+      starting = false;
+      toggle.disabled = false;
+    }
   }
 
   function stop(quiet) {
+    cancelStart = true;
     running = false;
     closeCamera();
     toggle.textContent = 'Start live camera';
@@ -134,7 +152,12 @@
     save.disabled = false;
   });
   toggle.addEventListener('click', () => (running ? stop() : start()));
-  document.addEventListener('modechange', (e) => { if (e.detail !== 'live' && running) stop(true); });
+  document.addEventListener('modechange', (e) => {
+    if (e.detail !== 'live') {
+      if (running) stop(true);
+      else if (starting) cancelStart = true;
+    }
+  });
   flip.addEventListener('click', async () => {
     facing = facing === 'environment' ? 'user' : 'environment';
     closeCamera();
