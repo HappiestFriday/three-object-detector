@@ -50,7 +50,7 @@
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
       });
     } catch (e) {
@@ -71,7 +71,7 @@
   async function oneFrame() {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return;
-    const scale = Math.min(1, 640 / Math.max(vw, vh));
+    const scale = Math.min(1, 416 / Math.max(vw, vh));
     grab.width = Math.round(vw * scale);
     grab.height = Math.round(vh * scale);
     grab.getContext('2d').drawImage(video, 0, 0, grab.width, grab.height);
@@ -81,7 +81,7 @@
     dt.items.add(new File([blob], 'camera.jpg', { type: 'image/jpeg' }));
     input.files = dt.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    await sleep(150);
+    await sleep(30);
     await waitFor(() => !detectBtn.disabled, 4000);
     const before = statusEl.textContent;
     detectBtn.click();
