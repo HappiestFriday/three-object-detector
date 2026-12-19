@@ -71,35 +71,37 @@
   async function oneFrame() {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return;
-    const scale = Math.min(1, 416 / Math.max(vw, vh));
+    const scale = Math.min(1, 640 / Math.max(vw, vh));
     grab.width = Math.round(vw * scale);
     grab.height = Math.round(vh * scale);
     grab.getContext('2d').drawImage(video, 0, 0, grab.width, grab.height);
-    const blob = await new Promise((r) => grab.toBlob(r, 'image/jpeg', 0.85));
-    if (!blob) return;
-    const dt = new DataTransfer();
-    dt.items.add(new File([blob], 'camera.jpg', { type: 'image/jpeg' }));
-    input.files = dt.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    await sleep(30);
-    await waitFor(() => !detectBtn.disabled, 4000);
-    const before = statusEl.textContent;
-    detectBtn.click();
-    await waitFor(() => statusEl.textContent !== before || detectBtn.disabled, 1500);
-    await waitFor(() => !detectBtn.disabled && !/running|detecting|loading|working|wait/i.test(statusEl.textContent), 20000);
+    const conf = Lab.confidence();
+    const boxes = [];
+    for (const model of Lab.selection()) boxes.push(...await Detector.run(grab, model, conf));
+    if (!running) return;
+    boxes.sort((a, b) => b.score - a.score);
+    Lab.show(boxes, grab);
   }
 
   async function loop() {
-    await waitFor(() => !detectBtn.disabled || input.files.length || statusEl.textContent.length > 0, 30000);
+    let fps = 0;
     while (running) {
-      try { await oneFrame(); } catch (e) { console.error(e); }
-      await sleep(200);
+      const t0 = performance.now();
+      try { await oneFrame(); } catch (e) { console.error(e); Lab.status('Live detection failed: ' + e.message); await sleep(500); }
+      const now = 1000 / Math.max(1, performance.now() - t0);
+      fps = fps ? fps * 0.8 + now * 0.2 : now;
+      if (running) Lab.status('Live: ' + fps.toFixed(1) + ' FPS');
+      await new Promise((r) => requestAnimationFrame(r));
     }
   }
 
   async function start() {
     note.textContent = 'Starting camera…';
     if (!(await openCamera())) return;
+    note.textContent = 'Loading the model (first time only)…';
+    try { await Promise.all(Lab.selection().map((m) => Detector.warm(m))); }
+    catch (e) { note.textContent = 'Could not load the model: ' + e.message; closeCamera(); return; }
+    Lab.enterLive();
     running = true;
     toggle.textContent = 'Stop live camera';
     flip.hidden = false;
@@ -121,5 +123,6 @@
     closeCamera();
     if (!(await openCamera())) stop();
   });
+  input.addEventListener('change', () => { if (running) stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && running) stop(); });
 })();
