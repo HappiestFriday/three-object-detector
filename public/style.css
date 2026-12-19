@@ -97,3 +97,16 @@ footer a:hover{text-decoration:underline}
 .tab:hover{color:var(--text)}
 .tab.active{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .tab:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* nav link + history page */
+.navlink{margin-left:auto;color:var(--muted);text-decoration:none;font-weight:600;font-size:.9rem}
+.navlink:hover{color:var(--text)}
+.navlink + .userbar{margin-left:14px}
+.histbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.histbar input,.histbar select{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.histbar input{flex:1;min-width:200px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel))}
+#hist{width:100%;border-collapse:collapse;font-size:.9rem}
+#hist th,#hist td{padding:10px 14px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+#hist th{color:var(--muted);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+#hist .danger{padding:5px 10px;border-radius:8px;border:1px solid rgba(255,142,121,.5);background:transparent;color:#ff8e79;font:inherit;cursor:pointer}
