@@ -21,12 +21,13 @@
     '<div class="camrow">' +
     '<button type="button" id="cam-toggle" class="secondary">Start live camera</button>' +
     '<button type="button" id="cam-flip" class="secondary" hidden>Switch camera</button>' +
+    '<button type="button" id="cam-save" class="secondary" hidden>Save detection</button>' +
     '</div>' +
     '<p class="small" id="cam-note">Uses your device camera. Nothing is uploaded.</p>';
   const slot = document.getElementById('live-slot');
   if (slot) slot.appendChild(box); else fileName.insertAdjacentElement('afterend', box);
 
-  const toggle = $('cam-toggle'), flip = $('cam-flip'), note = $('cam-note');
+  const toggle = $('cam-toggle'), flip = $('cam-flip'), save = $('cam-save'), note = $('cam-note');
   const video = document.createElement('video');
   video.setAttribute('playsinline', '');
   video.muted = true;
@@ -69,6 +70,7 @@
     video.srcObject = null;
   }
 
+  let lastMs = 0;
   async function oneFrame() {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return;
@@ -76,11 +78,13 @@
     grab.width = Math.round(vw * scale);
     grab.height = Math.round(vh * scale);
     grab.getContext('2d').drawImage(video, 0, 0, grab.width, grab.height);
-    const conf = Lab.confidence();
-    const boxes = [];
-    for (const model of Lab.selection()) boxes.push(...await Detector.run(grab, model, conf));
+    const conf = Lab.confidence(), sel = Lab.selection();
+    const boxes = [], t0 = performance.now();
+    for (const model of sel) boxes.push(...await Detector.run(grab, model, conf));
     if (!running) return;
+    lastMs = performance.now() - t0;
     boxes.sort((a, b) => b.score - a.score);
+    Lab.last = { boxes, sel, conf, ms: lastMs };
     Lab.show(boxes, grab);
   }
 
@@ -91,7 +95,7 @@
       try { await oneFrame(); } catch (e) { console.error(e); Lab.status('Live detection failed: ' + e.message); await sleep(500); }
       const now = 1000 / Math.max(1, performance.now() - t0);
       fps = fps ? fps * 0.8 + now * 0.2 : now;
-      if (running) Lab.status('Live: ' + fps.toFixed(1) + ' FPS');
+      if (running) Lab.status('Live: ' + fps.toFixed(1) + ' FPS · ' + Math.round(lastMs) + ' ms');
       await new Promise((r) => requestAnimationFrame(r));
     }
   }
@@ -106,6 +110,7 @@
     running = true;
     toggle.textContent = 'Stop live camera';
     flip.hidden = false;
+    save.hidden = false;
     note.textContent = 'Live detection is running. Change the detector or threshold at any time.';
     loop();
   }
@@ -115,10 +120,19 @@
     closeCamera();
     toggle.textContent = 'Start live camera';
     flip.hidden = true;
+    save.hidden = true;
     note.textContent = 'Camera stopped.';
     if (quiet !== true) Lab.setMode('live');
   }
 
+  save.addEventListener('click', async () => {
+    const l = Lab.last;
+    if (!l) { note.textContent = 'Nothing to save yet.'; return; }
+    save.disabled = true;
+    const err = await Lab.save('live', l.sel, l.conf, l.boxes, l.ms);
+    note.textContent = err ? 'Could not save: ' + (err.message || err) : 'Saved to history.';
+    save.disabled = false;
+  });
   toggle.addEventListener('click', () => (running ? stop() : start()));
   document.addEventListener('modechange', (e) => { if (e.detail !== 'live' && running) stop(true); });
   flip.addEventListener('click', async () => {
