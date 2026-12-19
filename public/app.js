@@ -19,7 +19,9 @@ function color(label) {
 }
 function display(boxes, source = photo) {
   $("list").replaceChildren();
-  $("count").textContent = boxes.length + (boxes.length === 1 ? " object" : " objects");
+  const tally = {}; boxes.forEach(b => { tally[b.label] = (tally[b.label] || 0) + 1; });
+  const breakdown = Object.entries(tally).map(([k, v]) => k + " " + v).join(", ");
+  $("count").textContent = boxes.length + (boxes.length === 1 ? " object" : " objects") + (breakdown ? " (" + breakdown + ")" : "");
   if (!source) return;
   const srcW = source.naturalWidth || source.width, srcH = source.naturalHeight || source.height;
   const ratio = Math.min(1, 1600 / Math.max(srcW, srcH));
@@ -84,13 +86,15 @@ $("detect").addEventListener("click", async () => {
   busy = true; lock(); display([]);
   const selection = controls.value === "*" ? models : models.filter(m => m.id === controls.value);
   try {
-    const boxes = [];
+    const t0 = performance.now(), conf = Number($("confidence").value) / 100, boxes = [];
     for (const model of selection) {
       $("status").textContent = "Running " + model.title + "…";
       boxes.push(...await Detector.run(photo, model, Number($("confidence").value) / 100));
     }
     boxes.sort((a, b) => b.score - a.score); display(boxes);
-    $("status").textContent = boxes.length ? "Detection complete." : "No objects met this threshold.";
+    const ms = performance.now() - t0;
+    $("status").textContent = (boxes.length ? "Detection complete." : "No objects detected. Try lowering the confidence threshold.") + " " + Math.round(ms) + " ms.";
+    saveRun("image", selection, conf, boxes, ms).then(err => { if (err === null) $("status").textContent += " Saved to history."; });
   } catch (e) {
     $("status").textContent = "Detection failed. Check the model file and runtime in Network. " + e.message;
   } finally { busy = false; lock(); }
@@ -118,6 +122,18 @@ async function start() {
 }
 start();
 
+// Save one detection run to the database. Resolves to null on success, or an error.
+async function saveRun(source, selection, confidence, boxes, ms) {
+  if (!window.DB) return new Error("Database not set up");
+  const counts = {}; boxes.forEach(b => { counts[b.label] = (counts[b.label] || 0) + 1; });
+  let username = null; try { username = localStorage.getItem("odl-user"); } catch (e) {}
+  const { error } = await DB.from("detections").insert({
+    username, source, model: selection.map(m => m.title).join(", "), confidence,
+    object_count: boxes.length, counts, inference_ms: Math.round(ms)
+  });
+  return error || null;
+}
+
 // What the preview shows when nothing is being drawn live: the chosen photo, or a hint.
 function refreshView() {
   const showPhoto = !live && !!photo;
@@ -139,7 +155,9 @@ window.Lab = {
   status: text => { $("status").textContent = text; },
   setMode(mode) { live = mode === "live"; refreshView(); },
   startLive() { imageTicket++; preview.hidden = false; $("empty").hidden = true; },
-  show: (boxes, source) => display(boxes, source)
+  show: (boxes, source) => display(boxes, source),
+  save: saveRun,
+  last: null
 };
 
 // Tabs: Image detection / Live camera
