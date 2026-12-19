@@ -1,16 +1,21 @@
 "use strict";
 
 const Detector = (() => {
+  const canvases = new Map();
   function prepare(photo, size) {
-    const w = photo.naturalWidth;
-    const h = photo.naturalHeight;
+    const w = photo.naturalWidth || photo.videoWidth || photo.width;
+    const h = photo.naturalHeight || photo.videoHeight || photo.height;
     const scale = Math.min(size / w, size / h);
     const dw = Math.max(1, Math.round(w * scale));
     const dh = Math.max(1, Math.round(h * scale));
     const left = Math.floor((size - dw) / 2);
     const top = Math.floor((size - dh) / 2);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
+    let canvas = canvases.get(size);
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      canvases.set(size, canvas);
+    }
     const ctx = canvas.getContext("2d", {willReadFrequently: true});
     ctx.fillStyle = "rgb(114,114,114)";
     ctx.fillRect(0, 0, size, size);
@@ -68,18 +73,37 @@ const Detector = (() => {
     return kept;
   }
 
-  async function run(photo, model, confidence) {
-    const session = await ort.InferenceSession.create(model.file, {executionProviders:["wasm"]});
-    let frame, result;
-    try {
-      frame = prepare(photo, model.size);
-      result = await session.run({[session.inputNames[0]]: frame.tensor});
-      return decode(result[session.outputNames[0]], model, frame, confidence);
-    } finally {
-      frame?.tensor.dispose();
-      if (result) Object.values(result).forEach(tensor => tensor.dispose());
-      await session.release();
+  // Sessions are expensive to build (the .onnx is ~37 MB), so build each one once and reuse it.
+  const sessions = new Map();
+  function warm(model) {
+    if (!sessions.has(model.id)) {
+      const created = ort.InferenceSession.create(model.file, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all"
+      });
+      created.catch(() => sessions.delete(model.id));
+      sessions.set(model.id, created);
     }
+    return sessions.get(model.id);
   }
-  return {run};
+
+  // One inference at a time, so the live loop and the Detect button cannot collide.
+  let queue = Promise.resolve();
+  function run(photo, model, confidence) {
+    const job = queue.then(async () => {
+      const session = await warm(model);
+      const frame = prepare(photo, model.size);
+      let result;
+      try {
+        result = await session.run({[session.inputNames[0]]: frame.tensor});
+        return decode(result[session.outputNames[0]], model, frame, confidence);
+      } finally {
+        frame.tensor.dispose();
+        if (result) Object.values(result).forEach(tensor => tensor.dispose());
+      }
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+  return {run, warm};
 })();
