@@ -17,16 +17,17 @@ function color(label) {
   const n = example[label] ?? Array.from(label).reduce((sum,c) => sum + c.codePointAt(0), 0) % palette.length;
   return palette[n];
 }
-function display(boxes) {
+function display(boxes, source = photo) {
   $("list").replaceChildren();
   $("count").textContent = boxes.length + (boxes.length === 1 ? " object" : " objects");
-  if (!photo) return;
-  const ratio = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
-  preview.width = Math.max(1, Math.round(photo.naturalWidth * ratio));
-  preview.height = Math.max(1, Math.round(photo.naturalHeight * ratio));
+  if (!source) return;
+  const srcW = source.naturalWidth || source.width, srcH = source.naturalHeight || source.height;
+  const ratio = Math.min(1, 1600 / Math.max(srcW, srcH));
+  preview.width = Math.max(1, Math.round(srcW * ratio));
+  preview.height = Math.max(1, Math.round(srcH * ratio));
   const ctx = preview.getContext("2d");
-  ctx.drawImage(photo, 0, 0, preview.width, preview.height);
-  const sx = preview.width / photo.naturalWidth, sy = preview.height / photo.naturalHeight;
+  ctx.drawImage(source, 0, 0, preview.width, preview.height);
+  const sx = preview.width / srcW, sy = preview.height / srcH;
   const font = Math.max(15, Math.round(Math.max(preview.width, preview.height) / 35));
   ctx.font = "bold " + font + "px sans-serif"; ctx.lineWidth = Math.max(3, font / 5);
   for (const box of boxes) {
@@ -97,7 +98,8 @@ $("detect").addEventListener("click", async () => {
 async function start() {
   try {
     if (!globalThis.ort) throw new Error("Browser runtime missing from /vendor/.");
-    ort.env.wasm.wasmPaths = "/vendor/"; ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = "/vendor/"; // Multi-threading only works when the page is cross-origin isolated (see the COOP/COEP headers).
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
     const response = await fetch("/api/models");
     if (!response.ok) throw new Error("The model list could not be loaded.");
     models = await response.json();
@@ -115,3 +117,12 @@ async function start() {
   lock();
 }
 start();
+
+// Small bridge so camera.js can run detection directly, without going through the file input.
+window.Lab = {
+  selection: () => controls.value === "*" ? models : models.filter(m => m.id === controls.value),
+  confidence: () => Number($("confidence").value) / 100,
+  status: text => { $("status").textContent = text; },
+  enterLive() { imageTicket++; photo = null; preview.hidden = false; $("empty").hidden = true; lock(); },
+  show: (boxes, source) => display(boxes, source)
+};
