@@ -23,7 +23,8 @@
     '<button type="button" id="cam-flip" class="secondary" hidden>Switch camera</button>' +
     '</div>' +
     '<p class="small" id="cam-note">Uses your device camera. Nothing is uploaded.</p>';
-  fileName.insertAdjacentElement('afterend', box);
+  const slot = document.getElementById('live-slot');
+  if (slot) slot.appendChild(box); else fileName.insertAdjacentElement('afterend', box);
 
   const toggle = $('cam-toggle'), flip = $('cam-flip'), note = $('cam-note');
   const video = document.createElement('video');
@@ -101,7 +102,7 @@
     note.textContent = 'Loading the model (first time only)…';
     try { await Promise.all(Lab.selection().map((m) => Detector.warm(m))); }
     catch (e) { note.textContent = 'Could not load the model: ' + e.message; closeCamera(); return; }
-    Lab.enterLive();
+    Lab.startLive();
     running = true;
     toggle.textContent = 'Stop live camera';
     flip.hidden = false;
@@ -109,20 +110,21 @@
     loop();
   }
 
-  function stop() {
+  function stop(quiet) {
     running = false;
     closeCamera();
     toggle.textContent = 'Start live camera';
     flip.hidden = true;
     note.textContent = 'Camera stopped.';
+    if (quiet !== true) Lab.setMode('live');
   }
 
   toggle.addEventListener('click', () => (running ? stop() : start()));
+  document.addEventListener('modechange', (e) => { if (e.detail !== 'live' && running) stop(true); });
   flip.addEventListener('click', async () => {
     facing = facing === 'environment' ? 'user' : 'environment';
     closeCamera();
     if (!(await openCamera())) stop();
   });
-  input.addEventListener('change', () => { if (running) stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && running) stop(); });
 })();
