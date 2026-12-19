@@ -25,7 +25,8 @@ const server = http.createServer((req, res) => {
   fs.stat(file, (error, stats) => {
     if (error || !stats.isFile()) return res.writeHead(404).end("File not found");
     res.writeHead(200, { "Content-Type": types[path.extname(file)] || "application/octet-stream",
-      "Content-Length": stats.size, "Cache-Control": "no-cache" });
+      "Content-Length": stats.size, "Cache-Control": "no-cache",
+      "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" });
     if (req.method === "HEAD") return res.end();
     const stream = fs.createReadStream(file);
     stream.on("error", () => res.destroy());
