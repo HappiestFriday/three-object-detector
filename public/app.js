@@ -2,7 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const controls = $("detector"), picker = $("photo"), preview = $("result");
-let models = [], photo = null, busy = false, imageTicket = 0;
+let models = [], photo = null, busy = false, imageTicket = 0, live = false;
 
 function lock() {
   controls.disabled = busy || !models.length;
@@ -69,7 +69,7 @@ async function loadPhoto(url, description, isObjectURL = false) {
   }
 }
 function resetResults() {
-  if (photo) {display([]); $("status").textContent = "Select Detect objects to apply this setting.";}
+  if (photo && !live) {display([]); $("status").textContent = "Select Detect objects to apply this setting.";}
 }
 picker.addEventListener("change", () => {
   const file = picker.files[0];
@@ -118,11 +118,49 @@ async function start() {
 }
 start();
 
+// What the preview shows when nothing is being drawn live: the chosen photo, or a hint.
+function refreshView() {
+  const showPhoto = !live && !!photo;
+  preview.hidden = !showPhoto;
+  $("empty").hidden = showPhoto;
+  $("empty").textContent = live ? "Start the live camera to see detections here." : "Your photo will appear here.";
+  if (showPhoto) display([]);
+  else { $("list").replaceChildren(); $("count").textContent = "0 objects"; }
+  if (models.length) {
+    $("status").textContent = live ? "Press Start live camera."
+      : photo ? "Photo ready. Select Detect objects." : "Choose a photo or try a sample.";
+  }
+}
+
 // Small bridge so camera.js can run detection directly, without going through the file input.
 window.Lab = {
   selection: () => controls.value === "*" ? models : models.filter(m => m.id === controls.value),
   confidence: () => Number($("confidence").value) / 100,
   status: text => { $("status").textContent = text; },
-  enterLive() { imageTicket++; photo = null; preview.hidden = false; $("empty").hidden = true; lock(); },
+  setMode(mode) { live = mode === "live"; refreshView(); },
+  startLive() { imageTicket++; preview.hidden = false; $("empty").hidden = true; },
   show: (boxes, source) => display(boxes, source)
 };
+
+// Tabs: Image detection / Live camera
+const tabButtons = Array.from(document.querySelectorAll(".tab"));
+function setTab(mode) {
+  tabButtons.forEach(btn => {
+    const on = btn.dataset.tab === mode;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", String(on));
+    btn.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll("[data-mode]").forEach(el => { el.hidden = el.dataset.mode !== mode; });
+  document.dispatchEvent(new CustomEvent("modechange", {detail: mode}));  // camera.js stops the camera here
+  Lab.setMode(mode);
+}
+tabButtons.forEach((btn, i) => {
+  btn.addEventListener("click", () => setTab(btn.dataset.tab));
+  btn.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const next = tabButtons[(i + (e.key === "ArrowRight" ? 1 : tabButtons.length - 1)) % tabButtons.length];
+    next.focus(); setTab(next.dataset.tab);
+  });
+});
+setTab("image");
