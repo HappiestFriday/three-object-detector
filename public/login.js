@@ -4,7 +4,7 @@
   // DEMO LOGIN, FOR SHOW ONLY.
   // It runs in the browser, so anyone can bypass it. Do not protect anything private with it.
   // Add or change accounts here (username: password).
-  var ACCOUNTS = { admin: "admin123", demo: "demo123" };
+  var ACCOUNTS = { admin: "admin123", demo: "demo123", doctolero: "yalu123" };
   var KEY = "odl-user";
 
   var memory = null;
