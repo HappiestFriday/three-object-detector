@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const controls = $("detector"), picker = $("photo"), preview = $("result");
 let models = [], photo = null, busy = false, imageTicket = 0, live = false;
+let lastBoxes = [], photoName = "photo";
 
 function lock() {
   controls.disabled = busy || !models.length;
@@ -56,6 +57,7 @@ function display(boxes, source = photo) {
 }
 async function loadPhoto(url, description, isObjectURL = false) {
   const ticket = ++imageTicket;
+  $("after-detect-inner").hidden = true; $("batchwrap").hidden = true; photoName = String(description).replace(/\.[^.]+$/, "");
   photo = null; preview.hidden = true; $("empty").hidden = false; display([]); lock();
   try {
     const next = new Image(); next.src = url; await next.decode();
@@ -71,11 +73,11 @@ async function loadPhoto(url, description, isObjectURL = false) {
   }
 }
 function resetResults() {
-  if (photo && !live) {display([]); $("status").textContent = "Select Detect objects to apply this setting.";}
+  if (photo && !live) {$("after-detect-inner").hidden = true; display([]); $("status").textContent = "Select Detect objects to apply this setting.";}
 }
 picker.addEventListener("change", () => {
-  const file = picker.files[0];
-  if (file) loadPhoto(URL.createObjectURL(file), file.name, true);
+  if (picker.files.length > 1) runBatch(picker.files);
+  else if (picker.files[0]) loadPhoto(URL.createObjectURL(picker.files[0]), picker.files[0].name, true);
 });
 controls.addEventListener("change", resetResults);
 $("confidence").addEventListener("input", () => {
@@ -94,6 +96,7 @@ $("detect").addEventListener("click", async () => {
     boxes.sort((a, b) => b.score - a.score); display(boxes);
     const ms = performance.now() - t0;
     $("status").textContent = (boxes.length ? "Detection complete." : "No objects detected. Try lowering the confidence threshold.") + " " + Math.round(ms) + " ms.";
+    lastBoxes = boxes; Lab.lastId = null; $("after-detect-inner").hidden = false; $("fb-form").hidden = true;
     saveRun("image", selection, conf, boxes, ms).then(err => { if (err === null) $("status").textContent += " Saved to history."; });
   } catch (e) {
     $("status").textContent = "Detection failed. Check the model file and runtime in Network. " + e.message;
@@ -127,10 +130,11 @@ async function saveRun(source, selection, confidence, boxes, ms) {
   if (!window.DB) return new Error("Database not set up");
   const counts = {}; boxes.forEach(b => { counts[b.label] = (counts[b.label] || 0) + 1; });
   let username = null; try { username = localStorage.getItem("odl-user"); } catch (e) {}
-  const { error } = await DB.from("detections").insert({
+  const { data, error } = await DB.from("detections").insert({
     username, source, model: selection.map(m => m.title).join(", "), confidence,
     object_count: boxes.length, counts, inference_ms: Math.round(ms)
-  });
+  }).select("id").single();
+  if (!error && data) Lab.lastId = data.id;
   return error || null;
 }
 
@@ -139,6 +143,7 @@ function refreshView() {
   const showPhoto = !live && !!photo;
   preview.hidden = !showPhoto;
   $("empty").hidden = showPhoto;
+  $("batchwrap").hidden = live || !$("batch").childElementCount;
   $("empty").textContent = live ? "Start the live camera to see detections here." : "Your photo will appear here.";
   if (showPhoto) display([]);
   else { $("list").replaceChildren(); $("count").textContent = "0 objects"; }
@@ -182,3 +187,70 @@ tabButtons.forEach((btn, i) => {
   });
 });
 setTab("image");
+
+// ---- Downloads, feedback and multi-photo detection ----
+function saveBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const HEAD = ["photo", "label", "confidence", "left", "top", "right", "bottom", "detector"];
+function csvRows(name, boxes) {
+  return boxes.map(b => [name, b.label, b.score.toFixed(3), Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom), b.model]);
+}
+function toCsv(rows) {
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  return [HEAD, ...rows].map(r => r.map(esc).join(",")).join("\n");
+}
+$("dl-img").addEventListener("click", () => preview.toBlob(b => b && saveBlob(b, photoName + "-detected.png")));
+$("dl-csv").addEventListener("click", () => saveBlob(new Blob([toCsv(csvRows(photoName, lastBoxes))], {type: "text/csv"}), photoName + "-results.csv"));
+
+$("fb-open").addEventListener("click", () => { $("fb-form").hidden = !$("fb-form").hidden; });
+$("fb-send").addEventListener("click", async () => {
+  if (!window.DB) { $("status").textContent = "Database not set up yet."; return; }
+  const note = "[" + $("fb-type").value + "] " + $("fb-note").value.trim();
+  $("fb-send").disabled = true;
+  const { error } = await DB.from("feedback").insert({ detection_id: Lab.lastId || null, note });
+  $("fb-send").disabled = false;
+  if (error) { $("status").textContent = "Could not send feedback: " + error.message; return; }
+  $("status").textContent = "Thanks! Your feedback was saved.";
+  $("fb-form").hidden = true; $("fb-note").value = "";
+});
+
+let batchRows = [];
+async function runBatch(files) {
+  if (busy) return;
+  const list = Array.from(files);
+  if (list.length > 10) { $("status").textContent = "Please choose at most 10 photos at a time."; return; }
+  const bad = list.find(f => !/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 10 * 1024 * 1024);
+  if (bad) { $("status").textContent = bad.name + " is not a JPG, PNG or WebP under 10 MB."; return; }
+  busy = true; imageTicket++; photo = null; lock();
+  $("after-detect-inner").hidden = true; preview.hidden = false; $("empty").hidden = true;
+  const selection = Lab.selection(), conf = Lab.confidence(), grid = $("batch");
+  grid.replaceChildren(); batchRows = []; $("batchwrap").hidden = false;
+  try {
+    for (const [i, file] of list.entries()) {
+      $("status").textContent = "Photo " + (i + 1) + " of " + list.length + "…";
+      const card = document.createElement("figure"), cap = document.createElement("figcaption");
+      const url = URL.createObjectURL(file), img = new Image();
+      try { img.src = url; await img.decode(); }
+      catch { cap.textContent = file.name + ": could not be opened."; card.append(cap); grid.append(card); continue; }
+      finally { URL.revokeObjectURL(url); }
+      const t0 = performance.now(), boxes = [];
+      for (const m of selection) boxes.push(...await Detector.run(img, m, conf));
+      boxes.sort((a, b) => b.score - a.score);
+      const ms = performance.now() - t0;
+      display(boxes, img);
+      const c = document.createElement("canvas"); c.width = preview.width; c.height = preview.height;
+      c.getContext("2d").drawImage(preview, 0, 0);
+      batchRows.push(...csvRows(file.name, boxes));
+      cap.textContent = file.name + " · " + $("count").textContent + " · " + Math.round(ms) + " ms";
+      card.append(c, cap); grid.append(card);
+      saveRun("image", selection, conf, boxes, ms);
+    }
+    $("status").textContent = "Done: " + list.length + " photos checked. Results are saved to history.";
+  } catch (e) {
+    $("status").textContent = "Batch detection failed. " + e.message;
+  } finally { busy = false; lock(); }
+}
+$("batch-csv").addEventListener("click", () => saveBlob(new Blob([toCsv(batchRows)], {type: "text/csv"}), "batch-results.csv"));
