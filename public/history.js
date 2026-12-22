@@ -5,6 +5,8 @@
 
   async function load() {
     if (!window.DB) { $("hist-msg").textContent = "Database not set up yet. Fill in public/config.js (see README)."; return; }
+    $("hist-msg").textContent = "Loading…";
+    $("mod").length = 1;
     const { data, error } = await DB.from("detections").select("*").order("created_at", { ascending: false }).limit(500);
     if (error) { $("hist-msg").textContent = "Could not load history: " + error.message; return; }
     rows = data;
@@ -31,14 +33,24 @@
       del.type = "button"; del.textContent = "Delete"; del.className = "danger";
       del.addEventListener("click", async () => {
         if (!confirm("Delete this record?")) return;
-        const { error } = await DB.from("detections").delete().eq("id", r.id);
+        const { error, count } = await DB.from("detections").delete({ count: "exact" }).eq("id", r.id);
         if (error) { $("hist-msg").textContent = "Could not delete: " + error.message; return; }
+        if (!count) { $("hist-msg").textContent = "The database refused to delete this record. Run supabase/fix-delete.sql in Supabase, then press Refresh."; return; }
         rows = rows.filter(x => x.id !== r.id); render();
       });
       tr.insertCell().append(del);
     }
   }
 
+  $("refresh").addEventListener("click", load);
+  $("del-all").addEventListener("click", async () => {
+    if (!window.DB || !rows.length) { $("hist-msg").textContent = "There is nothing to delete."; return; }
+    if (!confirm("Delete ALL saved detections (" + rows.length + " shown)? This cannot be undone.")) return;
+    const { error, count } = await DB.from("detections").delete({ count: "exact" }).not("id", "is", null);
+    if (error) { $("hist-msg").textContent = "Could not delete: " + error.message; return; }
+    if (!count) { $("hist-msg").textContent = "The database refused to delete. Run supabase/fix-delete.sql in Supabase, then press Refresh."; return; }
+    rows = []; render(); $("hist-msg").textContent = "Deleted " + count + " records.";
+  });
   $("csv").addEventListener("click", () => {
     const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
     const head = ["date", "user", "source", "detector", "objects", "found", "threshold", "inference_ms"];
