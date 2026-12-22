@@ -110,3 +110,50 @@ footer a:hover{text-decoration:underline}
 #hist th,#hist td{padding:10px 14px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
 #hist th{color:var(--muted);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
 #hist .danger{padding:5px 10px;border-radius:8px;border:1px solid rgba(255,142,121,.5);background:transparent;color:#ff8e79;font:inherit;cursor:pointer}
+
+/* actions, feedback, batch */
+.navlink + .navlink{margin-left:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions button{flex:1 1 auto;padding:9px 12px}
+.fbform{flex-basis:100%;display:flex;flex-direction:column;gap:8px}
+.fbform select,.fbform textarea{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.batchwrap{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.batchbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.batchbar h2{margin:0;font-size:1.1rem}
+.batch{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.batch figure{margin:0}
+.batch canvas{width:100%;height:auto;border-radius:12px;display:block}
+.batch figcaption{margin-top:6px;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+
+/* dashboard + model pages */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 16px}
+.stat,.card{padding:16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.stat strong{display:block;font-size:1.7rem}
+.stat span{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+.panelgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:1.05rem}
+.barrow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;margin:8px 0;font-size:.88rem}
+.bartrack{height:12px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.barfill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.fblist{margin:0;padding:0;list-style:none;font-size:.88rem}
+.fblist li{padding:8px 0;border-bottom:1px solid var(--line)}
+.fblist small{display:block;color:var(--muted)}
+.printonly{display:none}
+.kv{width:100%;border-collapse:collapse;font-size:.9rem}
+.kv td{padding:7px 0;border-bottom:1px solid var(--line)}
+.kv td:first-child{color:var(--muted);width:45%}
+.cm{max-width:100%;border-radius:12px;margin-top:10px}
+.muted{color:var(--muted)}
+@media print{
+  body{background:#fff!important;color:#000!important}
+  header,.noprint,.tabs{display:none!important}
+  .printonly{display:block}
+  .stat,.card{background:#fff!important;border:1px solid #999!important;color:#000!important;break-inside:avoid}
+  .stat span,.fblist small,.muted{color:#444!important}
+  .barfill{background:#333!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bartrack{background:#ddd!important}
+}
+
+button.secondary{padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:600;cursor:pointer}
+button.secondary:hover{background:rgba(124,92,255,.3)}
+button.secondary:disabled{opacity:.6;cursor:wait}
