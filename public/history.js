@@ -1,7 +1,7 @@
 "use strict";
 (function () {
   const $ = id => document.getElementById(id);
-  let rows = [];
+  let rows = [], shown = [];
 
   async function load() {
     if (!window.DB) { $("hist-msg").textContent = "Database not set up yet. Fill in public/config.js (see README)."; return; }
@@ -17,6 +17,7 @@
     const q = $("q").value.trim().toLowerCase(), src = $("src").value, mod = $("mod").value;
     const list = rows.filter(r => (!src || r.source === src) && (!mod || r.model === mod) &&
       (!q || (r.model + " " + Object.keys(r.counts || {}).join(" ")).toLowerCase().includes(q)));
+    shown = list;
     const avg = list.length ? Math.round(list.reduce((s, r) => s + Number(r.inference_ms), 0) / list.length) : 0;
     $("sum").textContent = list.length + " records · average inference " + avg + " ms";
     const body = document.querySelector("#hist tbody");
@@ -38,6 +39,14 @@
     }
   }
 
+  $("csv").addEventListener("click", () => {
+    const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+    const head = ["date", "user", "source", "detector", "objects", "found", "threshold", "inference_ms"];
+    const lines = shown.map(r => [r.created_at, r.username, r.source, r.model, r.object_count, JSON.stringify(r.counts), r.confidence, r.inference_ms].map(esc).join(","));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([[head.join(","), ...lines].join("\n")], {type: "text/csv"}));
+    a.download = "detection-history.csv"; a.click();
+  });
   ["q", "src", "mod"].forEach(id => $(id).addEventListener("input", render));
   load();
 })();
