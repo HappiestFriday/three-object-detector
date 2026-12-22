@@ -1,0 +1,6 @@
+{
+  "_note": "Fill in the numbers from your own training results. Use fractions (0.912 means 91.2%). Leave null if unknown. confusionMatrix is the path of your confusion matrix image, e.g. /metrics/book-confusion.png",
+  "book":       { "images": null, "objects": null, "precision": null, "recall": null, "map50": null, "map5095": null, "confusionMatrix": null },
+  "calculator": { "images": null, "objects": null, "precision": null, "recall": null, "map50": null, "map5095": null, "confusionMatrix": null },
+  "perfume":    { "images": null, "objects": null, "precision": null, "recall": null, "map50": null, "map5095": null, "confusionMatrix": null }
+}
