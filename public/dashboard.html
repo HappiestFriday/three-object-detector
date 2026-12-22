@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10392f"><link rel="icon" href="data:,">
+  <title>Dashboard</title><link rel="stylesheet" href="/style.css">
+  <script src="/login.js"></script>
+  <script src="/config.js"></script><script src="/vendor/supabase.js"></script><script src="/db.js"></script>
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Object Detection Lab</span><a class="navlink" href="/">Detector</a><a class="navlink" href="/history.html">History</a><a class="navlink" href="/models-info.html">Models</a></div></header>
+  <main>
+    <div class="printonly"><h1>Object Detection Lab: Detection Report</h1><p id="rep-meta"></p></div>
+    <h1 class="noprint">Dashboard</h1>
+    <p class="intro noprint">Totals and charts from every saved detection. Use the button to print the page or save it as a PDF report.</p>
+    <button type="button" id="print" class="primary noprint" style="max-width:260px;margin-bottom:16px">Generate report (print / PDF)</button>
+    <p class="status" id="dash-msg" role="status">Loading…</p>
+    <div class="stats" id="stats"></div>
+    <div class="panelgrid">
+      <div class="card"><h2>Objects found per class</h2><div id="by-class"></div></div>
+      <div class="card"><h2>Detections per day</h2><div id="by-day"></div></div>
+      <div class="card"><h2>Runs per detector (average time)</h2><div id="by-model"></div></div>
+      <div class="card"><h2>Incorrect-detection feedback</h2><ul class="fblist" id="fb"></ul></div>
+    </div>
+  </main>
+</body>
+</html>
