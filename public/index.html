@@ -11,7 +11,7 @@
   <script defer src="/camera.js"></script>
 </head>
 <body>
-  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Object Detection Lab</span><a class="navlink" href="/history.html">History</a></div></header>
+  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Object Detection Lab</span><a class="navlink" href="/dashboard.html">Dashboard</a><a class="navlink" href="/history.html">History</a><a class="navlink" href="/models-info.html">Models</a></div></header>
   <main>
     <h1>Book, Calculator and Perfume Detector</h1>
     <p class="intro">Upload a photo to detect books, calculators and perfume bottles. Each object has its own YOLO11 model, and results show boxes, labels and confidence scores.</p>
@@ -23,19 +23,32 @@
       <section class="tools" id="tools" role="tabpanel" aria-label="Detector controls">
         <label for="detector">Detector</label><select id="detector" disabled></select>
         <label for="photo" data-mode="image">Your photo</label>
-        <input type="file" id="photo" data-mode="image" accept="image/jpeg,image/png,image/webp">
-        <p class="small" id="file-name" data-mode="image">JPG, PNG or WebP</p>
+        <input type="file" id="photo" data-mode="image" accept="image/jpeg,image/png,image/webp" multiple>
+        <p class="small" id="file-name" data-mode="image">JPG, PNG or WebP. Choose up to 10 photos to detect them all at once.</p>
         <div id="live-slot" data-mode="live" hidden></div>
         <p class="label" style="display:none">Try a sample</p>
         <div id="samples" class="samples" style="display:none"></div>
         <label for="confidence" class="threshold">Confidence threshold <output id="threshold">25%</output></label>
         <input type="range" id="confidence" min="5" max="95" step="5" value="25">
         <button id="detect" class="primary" data-mode="image" disabled>Detect objects</button>
+        <div id="after-detect" data-mode="image">
+          <div id="after-detect-inner" class="actions" hidden>
+            <button type="button" id="dl-img" class="secondary">Download image</button>
+            <button type="button" id="dl-csv" class="secondary">Download CSV</button>
+            <button type="button" id="fb-open" class="secondary">Report wrong detection</button>
+            <div id="fb-form" class="fbform" hidden>
+              <select id="fb-type"><option>Wrong label</option><option>Missed object</option><option>False detection</option><option>Wrong box position</option></select>
+              <textarea id="fb-note" rows="2" maxlength="300" placeholder="What was wrong? (optional)"></textarea>
+              <button type="button" id="fb-send" class="primary">Send feedback</button>
+            </div>
+          </div>
+        </div>
         <p class="status" id="status" role="status" aria-live="polite">Loading detectors…</p>
       </section>
       <section class="viewer" aria-label="Preview and detections">
         <div class="preview" id="preview"><p id="empty">Your photo will appear here.</p><canvas id="result" hidden aria-label="Photo with detection boxes"></canvas></div>
         <div class="results"><div class="result-heading"><h2>Detections</h2><span id="count">0 objects</span></div><ul id="list"></ul></div>
+        <div class="batchwrap" id="batchwrap" hidden><div class="batchbar"><h2>Batch results</h2><button type="button" id="batch-csv" class="secondary">Download CSV</button></div><div id="batch" class="batch"></div></div>
       </section>
     </div>
     <footer>Photos are processed in this browser.<a href="/credits.html">Photo and software credits</a></footer>
